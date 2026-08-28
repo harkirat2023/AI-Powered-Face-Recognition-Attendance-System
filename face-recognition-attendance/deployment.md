@@ -103,6 +103,7 @@ Services started:
    uvicorn app:app --host 0.0.0.0 --port $PORT
    ```
 4. Set Environment Variables:
+   - `PYTHON_VERSION=3.11.9` (Important: pins Python to stable 3.11.9 so prebuilt wheels install without compilation errors)
    - `MONGO_URI=mongodb+srv://...`
    - `CORS_ORIGINS=https://your-vercel-app.vercel.app`
    - `CLERK_SECRET_KEY=sk_test_...`
