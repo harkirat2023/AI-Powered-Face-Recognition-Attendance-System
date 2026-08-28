@@ -1,189 +1,109 @@
-# Deployment Guide
+# VisionMark - Production Deployment & Architecture Guide
 
-This repository includes a Docker setup for local deployment and deploy-ready configuration for Vercel + Render.
+VisionMark is a modern, professor-focused AI Face Recognition Attendance Management SaaS.
 
-## 1. Local Docker deployment
+---
 
-From the project root (`face-recognition-attendance`):
+## 1. Production Architecture Overview
 
+```
+Frontend (Vercel) ──HTTPS/WSS──> Backend API & ML Service (Render / Railway / Docker) ──MongoDB Protocol──> MongoDB Atlas
+```
+
+- **Frontend**: React 18 + Vite + Tailwind CSS + Recharts + Clerk Auth hosted on **Vercel**.
+- **Backend / ML Engine**: FastAPI + Uvicorn + dlib / face-recognition hosted on **Render** / **Railway** / **Docker Container**.
+- **Database**: **MongoDB Atlas** (Async Motor driver with indexes and multi-tenant isolation).
+- **Authentication**: **Clerk** (Multi-tenant professor identity and session token verification).
+
+---
+
+## 2. Environment Variables Specification
+
+### A. Frontend (`frontend/.env`)
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `VITE_API_URL` | Backend REST API base URL | `https://visionmark-backend.onrender.com/api` |
+| `VITE_WS_URL` | WebSocket streaming base URL | `wss://visionmark-backend.onrender.com/api` |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key | `pk_test_...` |
+
+### B. Backend (`ml-backend/.env`)
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `HOST` | Server bind host | `0.0.0.0` |
+| `PORT` | Server bind port | `8000` |
+| `MONGO_URI` | MongoDB Atlas / local connection string | `mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority` |
+| `MONGO_DB_NAME` | Database name | `visionmark_attendance` |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins | `https://visionmark-hazel.vercel.app,http://localhost:5173` |
+| `CLERK_SECRET_KEY` | Clerk secret backend key | `sk_test_...` |
+| `CLERK_PUBLISHABLE_KEY` | Clerk publishable key | `pk_test_...` |
+| `ALLOW_DEV_AUTH` | Allow dev professor accounts for local testing | `True` |
+| `FACE_MATCH_THRESHOLD` | Max Euclidean distance for face match | `0.50` |
+| `DUPLICATE_FACE_THRESHOLD` | Max distance for duplicate detection alert | `0.42` |
+| `MIN_SHARPNESS_SCORE` | Laplacian variance blur cutoff score | `40.0` |
+
+---
+
+## 3. Local Development Setup
+
+### Running Backend:
+```bash
+cd face-recognition-attendance/ml-backend
+pip install -r requirements.txt
+python app.py
+```
+Backend API will be accessible at: `http://localhost:8000`
+API Interactive Docs: `http://localhost:8000/docs`
+
+### Running Frontend:
+```bash
+cd face-recognition-attendance/frontend
+npm install
+npm run dev
+```
+Frontend will be accessible at: `http://localhost:5173`
+
+---
+
+## 4. Docker Deployment
+
+From `face-recognition-attendance/`:
 ```bash
 docker compose up --build -d
 ```
 
-Then open:
-- Frontend: http://localhost:5173
-- Backend docs: http://localhost:8000/docs
-- MongoDB: mongodb://localhost:27017
+Services started:
+- `frontend`: `http://localhost:5173`
+- `backend`: `http://localhost:8000`
+- `mongo`: `mongodb://localhost:27017`
 
-To stop:
+---
 
-```bash
-docker compose down -v
-```
+## 5. Deploying to Vercel (Frontend)
 
-### Docker notes
-- `frontend/Dockerfile` builds the Vite app and serves it with Nginx.
-- `ml-backend/Dockerfile` runs the FastAPI app with Uvicorn.
-- `docker-compose.yml` wires frontend, backend, and MongoDB together.
-- If you build the frontend against a local backend, use these env values:
-  - `VITE_API_URL=http://localhost:8000/api`
-  - `VITE_WS_URL=ws://localhost:8000/ws`
+1. Connect GitHub repository to Vercel.
+2. Set Framework Preset to **Vite**.
+3. Set Root Directory to `face-recognition-attendance/frontend`.
+4. Configure Environment Variables in Vercel Dashboard:
+   - `VITE_API_URL=https://your-backend.onrender.com/api`
+   - `VITE_WS_URL=wss://your-backend.onrender.com/api`
+   - `VITE_CLERK_PUBLISHABLE_KEY=pk_test_...`
+5. Click **Deploy**.
 
-## 2. Deploy frontend to Vercel
+---
 
-1. Push the `frontend` folder to GitHub as its own repo, or connect the project root as a monorepo if your Vercel project has a root that includes `frontend`.
-2. In Vercel project settings, set the framework as Vite.
-3. Set the root directory to `frontend` if you deploy from the monorepo.
-4. Add these environment variables:
+## 6. Deploying to Render / Railway (Backend)
 
-```env
-VITE_API_URL=https://your-render-backend.onrender.com/api
-VITE_WS_URL=wss://your-render-backend.onrender.com/ws
-```
-
-5. Deploy the project.
-6. After deployment, verify:
-   - frontend loads without CORS errors
-   - the app can reach `https://your-render-backend.onrender.com/api/...`
-   - WebSocket connection opens at `wss://your-render-backend.onrender.com/ws/recognize`
-
-Important:
-- Do not hardcode `http://localhost:8000` in production frontend code.
-- The app is already configured to read `VITE_API_URL` and `VITE_WS_URL`.
-
-## 3. Deploy backend to Render
-
-1. Push the `ml-backend` folder to GitHub.
-2. In Render, create a new Web Service.
-3. Connect the GitHub repo and select the backend folder.
-4. Set the build command:
-
-```bash
-pip install -r requirements.txt
-```
-
-5. Set the start command:
-
-```bash
-uvicorn app:app --host 0.0.0.0 --port 10000
-```
-
-6. Add these environment variables:
-
-```env
-MONGO_URI=mongodb+srv://YOUR_USER:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/face_attendance?retryWrites=true&w=majority
-MONGO_DB_NAME=face_attendance
-CORS_ORIGINS=https://your-vercel-app.vercel.app,http://localhost:5173
-```
-
-7. Deploy.
-
-### Render-specific warnings
-- Render uses port `10000` at runtime, so the app must bind to `0.0.0.0` and `10000`.
-- If you use a MongoDB Atlas cluster, make sure the IP is whitelisted.
-- WebSockets on Render work only when the service is configured as a Web Service and the app binds correctly.
-- If the app fails to start, check the Render logs for missing `app.py` or import errors.
-
-## 4. Common errors and fixes
-
-### Error: fetch to localhost in production
-Cause:
-- Frontend still points to `http://localhost:8000` or `window.location.hostname:8000`
-
-Fix:
-- Set `VITE_API_URL` and `VITE_WS_URL` in Vercel.
-- Use the Render backend URL, not localhost.
-
-### Error: WebSocket connection closes immediately
-Cause:
-- Frontend tries to connect to the wrong WS URL or Render does not support the socket.
-
-Fix:
-- Set `VITE_WS_URL=wss://your-render-backend.onrender.com/ws`
-- Ensure the backend exposes a `/ws/recognize` endpoint and is running on 0.0.0.0:10000.
-
-### Error: CORS blocked
-Cause:
-- Backend allows only localhost but frontend is on Vercel.
-
-Fix:
-- Add the Vercel domain to `CORS_ORIGINS` in the Render backend env:
-
-```env
-CORS_ORIGINS=https://your-vercel-app.vercel.app
-```
-
-### Error: app not found on Render
-Cause:
-- The backend entry file is not named `app.py` or the app object is not named `app`.
-
-Fix:
-- Ensure the backend repo contains `app.py` and the export is:
-
-```python
-app = FastAPI()
-```
-
-## 5. Recommended production URLs
-
-- Frontend: `https://your-vercel-app.vercel.app`
-- Backend: `https://your-render-backend.onrender.com`
-- API endpoints: `https://your-render-backend.onrender.com/api/...`
-- WebSocket endpoint: `wss://your-render-backend.onrender.com/ws/recognize`
-
-## 6. Final verification checklist
-
-Before calling deployment successful, verify all of these:
-
-- [ ] Vercel frontend loads without blank page
-- [ ] Backend has a live Render URL
-- [ ] `https://your-render-backend.onrender.com/docs` loads
-- [ ] `VITE_API_URL` points to the Render backend
-- [ ] `VITE_WS_URL` points to the Render backend websocket URL
-- [ ] MongoDB Atlas or local MongoDB is reachable from Render
-- [ ] Face registration works from the frontend
-- [ ] Attendance scanning can open the websocket and mark attendance
-- [ ] CSV export call succeeds
-
-## 7. Optional: production `vercel.json`
-
-If you need custom routing in Vercel, add this file in the frontend project root:
-
-```json
-{
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-```
-
-## 8. Optional: start command for backend if using Gunicorn
-
-If Render supports it, you can also use:
-
-```bash
-gunicorn app:app --workers 2 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:10000
-```
-
-Install `gunicorn` if required:
-
-```bash
-pip install gunicorn
-```
-
-## 9. Minimal backend environment example
-
-```env
-MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/face_attendance?retryWrites=true&w=majority
-MONGO_DB_NAME=face_attendance
-CORS_ORIGINS=https://your-vercel-app.vercel.app
-```
-
-## 10. Minimal frontend environment example
-
-```env
-VITE_API_URL=https://your-render-backend.onrender.com/api
-VITE_WS_URL=wss://your-render-backend.onrender.com/ws
-```
-
-This is the correct pattern for production deployment without localhost errors.
+1. Create a **Web Service** on Render pointing to `face-recognition-attendance/ml-backend`.
+2. Build Command:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Start Command:
+   ```bash
+   uvicorn app:app --host 0.0.0.0 --port $PORT
+   ```
+4. Set Environment Variables:
+   - `MONGO_URI=mongodb+srv://...`
+   - `CORS_ORIGINS=https://your-vercel-app.vercel.app`
+   - `CLERK_SECRET_KEY=sk_test_...`
+   - `ALLOW_DEV_AUTH=False`

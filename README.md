@@ -1,79 +1,150 @@
-# FaceRecognition
+# VisionMark – AI-Powered Face Recognition Attendance Management Platform
 
-Machine Learning project to recognise people from an Image just like facebook.
+[![Frontend Deployed](https://img.shields.io/badge/Frontend-Vercel-black?style=flat-square&logo=vercel)](https://visionmark-hazel.vercel.app/)
+[![Backend](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![Database](https://img.shields.io/badge/Database-MongoDB%20Atlas-47A248?style=flat-square&logo=mongodb)](https://www.mongodb.com/)
+[![Auth](https://img.shields.io/badge/Auth-Clerk-6C47FF?style=flat-square&logo=clerk)](https://clerk.com/)
 
-Built with the help of [dlib's](http://dlib.net/) state-of-the-art face recognition built with deep learning.
-The model has an accuracy of 99.38% on the [Labeled Faces in the Wild](http://vis-www.cs.umass.edu/lfw/) benchmark.
+**VisionMark** is a full-stack, multi-tenant, professor-facing AI attendance management platform. It transforms face-recognition attendance from manual developer scripts into an automated, UI-driven SaaS experience for academic institutions.
 
-## Dependencies:
+---
 
-- Python 3.x
-- Numpy
-- Scipy
-- [Scikit-learn](http://scikit-learn.org/stable/install.html)
-- [dlib](http://dlib.net/)
+## 🌟 Key Features
 
-    Tip: Installing dlib can be a tedious job. On macOS or Linux you may follow [this link](https://gist.github.com/ageitgey/629d75c1baac34dfa5ca2a1928a7aeaf).
+### 1. 🎓 Professor-Centric Architecture
+- **Clerk Multi-Tenant Authentication**: Complete data isolation. Each professor independently manages their own courses, students, live attendance sessions, and analytics without cross-tenant exposure.
+- **Modern Dark/Light SaaS UI**: Built with React 18, Tailwind CSS, Lucide icons, and Radix UI primitives.
 
-- Extras:
+### 2. 📸 4-Step UI Student Enrollment (Zero Developer Training Needed)
+- **Direct Web Enrollment**: Professors register students directly from the browser using webcam capture or multi-file upload (5 sample images recommended).
+- **Automated Face Quality Validation**: Instant sharpness verification (Laplacian variance), single-face enforcement, and illumination checks before saving.
+- **Duplicate Registration Prevention**: Automatically extracts 128-dimensional dlib face embeddings and compares them against the database. If a face already belongs to another registered student, registration is blocked with identity collision details.
+- **Instant Vector Embedding Indexing**: No disk-based folder creation or manual `train.py` model retraining required.
 
-    - OpenCV (required only in `webcam.py` for capturing frames from the webcam)
+### 3. 🎯 Class-Filtered Real-Time Attendance
+- **Course & Section Management**: Create courses (e.g. CS301 Database Management Systems), configure sections, and assign student rosters.
+- **Class-Filtered Vector Matching**: When attendance starts for CS301, the AI scans incoming webcam frames **exclusively against students enrolled in that specific class** for sub-millisecond recognition speeds and zero cross-class false positives.
+- **Live Visual Feedback**: Real-time bounding boxes with green/red status overlays, student names, and calibrated recognition confidence percentages.
+- **Duplicate Attendance Prevention**: Unique compound constraints prevent double-marking the same person within a session.
+- **Manual Attendance Overrides**: Professors can mark Present, Late, Absent, or Excused with tracked audit trails.
 
-    - For using `./demo-python-files/projecting_faces.py` you will need to install [Openface](https://cmusatyalab.github.io/openface/setup/).
+### 4. 📊 Institutional Analytics & Reports
+- **Real-Time KPIs**: Total enrolled students, active courses, today's present counts, and institutional attendance rate.
+- **Interactive Recharts Visualizations**: 14-day attendance rate trend line chart, present vs. absent pie breakdown, and course-wise performance comparison.
+- **Student Insights**: Roster ranking for top attendees and automated low-attendance warnings (<75%).
+- **Export Capabilities**: One-click downloadable CSV export and formatted printable institutional reports.
 
-        To install Openface, follow the below instructions:
-        ```bash
-            $ git clone https://github.com/cmusatyalab/openface.git
-            $ cd openface
-            $ pip install -r requirements.txt
-            $ sudo python setup.py install
-        ```
+---
 
-## Result:
-<img src='https://user-images.githubusercontent.com/17249362/28241776-a45a5eb0-69b8-11e7-9024-2a7a776914e6.gif' width='700px'>
+## 🏗️ Architecture
 
-## Procedure:
+```
+                                  ┌─────────────────────────┐
+                                  │   Clerk Authentication  │
+                                  └────────────┬────────────┘
+                                               │ JWT / Session
+                                               ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                               Professor Web Application                                │
+│                     (React 18 + Vite + Tailwind CSS + Recharts)                        │
+│                                                                                        │
+│  ├── Dashboard (Live KPIs, Today's Classes, Trend Mini-Charts)                         │
+│  ├── Student Enrollment Wizard (4 Steps: Details -> Capture -> Validate -> Build)      │
+│  ├── Student Roster Management (Profile, Vector Samples Gallery, History)              │
+│  ├── Course Section Management (Classes, Rosters, Direct Attendance Launcher)          │
+│  ├── Live Attendance Screen (Webcam Feed, Bounding Box Overlay, Realtime Feed)        │
+│  ├── Deep Analytics (Trend Charts, Course Comparison, Low Attendance Alerts)           │
+│  └── Sensitivity & Privacy Settings (Match & Duplicate Distance Sliders)               │
+└──────────────────────────────────────────┬─────────────────────────────────────────────┘
+                                           │ REST APIs & WebSockets
+                                           ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                          FastAPI Backend & ML Service Engine                           │
+│                                                                                        │
+│  ├── Multi-Tenant Auth Middleware (Clerk JWT & Tenant Isolation)                       │
+│  ├── Face Validation Pipeline (Laplacian Sharpness, Single Face Check)                 │
+│  ├── 128-d Vector Embedding Generator (dlib ResNet Architecture)                       │
+│  ├── Duplicate Detection Engine (Euclidean Distance Matrix Check)                      │
+│  ├── Class-Filtered Recognition Engine (Real-Time Sub-Millisecond Search)              │
+│  └── Analytics & Reporting Engine (Aggregated KPIs, Trends, CSV Generator)             │
+└──────────────────────────────────────────┬─────────────────────────────────────────────┘
+                                           │ Motor Async Driver
+                                           ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              MongoDB Database Collections                              │
+│                                                                                        │
+│  • professors  • classes  • students  • face_samples  • attendance_sessions            │
+│  • attendance_records (Unique compound index on session_id + student_id) • audit_logs │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
 
-- Clone this repository `git clone git@github.com:anubhavshrimal/FaceRecognition.git`.
+---
 
-### Training:
-- Make folder `training-images`.
-- Add images of each person you want to recognise to a folder by their name in `training-images`.
+## 🚀 Quickstart & Local Setup
 
-    Example
-    ```bash
-    $ mkdir training-images
-    $ cd training-images
-    $ mkdir Name_Of_Person
-    ```
-    Then copy all the images of that person in `./training-images/Name_Of_Person` folder.
+### Prerequisites
+- Python 3.10+
+- Node.js 18+
+- MongoDB (local or Atlas free cluster)
 
-    <img src='https://user-images.githubusercontent.com/17249362/28241803-2b6db474-69b9-11e7-9a70-43fd3e9b30a7.png' width='300px'>
+### 1. Start ML Backend
+```bash
+cd face-recognition-attendance/ml-backend
+pip install -r requirements.txt
+python app.py
+```
+*API running on `http://localhost:8000` (Docs at `http://localhost:8000/docs`)*
 
-- Run on cmd `python create_encodings.py` to get the encodings of the images and the labels.
-    This will create `encoded-images-data.csv` and `labels.pkl` files.
+### 2. Start Frontend
+```bash
+cd face-recognition-attendance/frontend
+npm install
+npm run dev
+```
+*Frontend running on `http://localhost:5173`*
 
-    <img src='https://user-images.githubusercontent.com/17249362/28241799-1a848d7c-69b9-11e7-8572-dbac69631085.png' width='700px'>
+### 3. (Optional) Run with Docker Compose
+```bash
+cd face-recognition-attendance
+docker compose up --build -d
+```
 
-    Note: There has to be only one face per image otherwise encoding will be for the first face found in the image.
+---
 
-- Run on cmd `python train.py` to train and save the face recognition classifier.
-    This will create `classifier.pkl` file.
-    It will also create `classifier.pkl.bak` backup file if the classifier with that name already exists.
+## 🧪 Automated Testing
 
-    <img src='https://user-images.githubusercontent.com/17249362/28241802-2894f456-69b9-11e7-91e8-341115fba605.png' width='700px'>
+Run the automated verification suite to validate vector matching, duplicate collision prevention, session deduplication, and analytics:
 
-### Prediction:
-- Make folder `test-images` which contains all the images you want to find people in.
+```bash
+cd face-recognition-attendance/ml-backend
+python test_system.py
+```
 
-    <img src='https://user-images.githubusercontent.com/17249362/28241801-25db4814-69b9-11e7-9c8e-c19f3e09499a.png' width='300px'>
+---
 
-- Run on cmd `python predict.py` to predict the faces in each image.
+## ⚙️ Environment Variables
 
-    <img src='https://user-images.githubusercontent.com/17249362/28241800-21ecf69e-69b9-11e7-8564-6d9dcb067225.png' width='700px'>
+### Backend (`ml-backend/.env`)
+```env
+HOST=0.0.0.0
+PORT=8000
+MONGO_URI=mongodb://localhost:27017
+MONGO_DB_NAME=visionmark_attendance
+CORS_ORIGINS=http://localhost:5173,https://visionmark-hazel.vercel.app
+ALLOW_DEV_AUTH=True
+FACE_MATCH_THRESHOLD=0.50
+DUPLICATE_FACE_THRESHOLD=0.42
+MIN_SHARPNESS_SCORE=40.0
+```
 
+### Frontend (`frontend/.env`)
+```env
+VITE_API_URL=http://localhost:8000/api
+VITE_WS_URL=ws://localhost:8000/api
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
+```
 
-## Vote of Thanks
-- Thanks to [Adam Geitgey](https://github.com/ageitgey) whose blog inspired me to make this project.
-- Thanks to [Davis King](https://github.com/davisking) for creating dlib and for providing the trained facial feature
-  detection and face encoding models used in this project.
+---
+
+## 📄 License
+MIT License. Developed for modern universities, schools, and academic faculty.
